@@ -10,25 +10,14 @@ dotenv.config();
 
 const app = express();
 
-// ================= MIDDLEWARE =================
-
-// Parse JSON
+// Middleware
 app.use(express.json());
+app.use(cors({ origin: "*", credentials: true }));
 
-// CORS
-app.use(
-  cors({
-    origin: "*",
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
-  })
-);
-
-// ================= DATABASE =================
+// Connect Database
 connectDB();
 
-// ================= ROUTES =================
-
+// API Routes
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/bikes", require("./routes/bikeRoutes"));
 app.use("/api/bookings", require("./routes/bookingRoutes"));
