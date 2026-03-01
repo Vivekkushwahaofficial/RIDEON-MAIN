@@ -1,29 +1,26 @@
 // backend/controllers/bikeController.js
 
-const Bike = require('../models/bikeModel');
-const Booking = require('../models/bookingModel');
-const recommendBikes = require('../utils/recommendationEngine');
+import { find, findById, create } from '../models/bikeModel';
+import { find as _find } from '../models/bookingModel';
+import recommendBikes from '../utils/recommendationEngine';
 
-// 1. Get All Bikes (With AI Recommendation)
+// ======================================================
+// 1️⃣ Get All Bikes (With AI Recommendation)
+// ======================================================
 const getBikes = async (req, res) => {
   try {
-    const allBikes = await Bike.find({});
+    const allBikes = await find({});
 
-    // Check if user is logged in (req.user comes from authMiddleware)
-    // Note: The middleware must run before this controller for req.user to exist
+    // If user logged in → apply AI recommendation
     if (req.user && req.user._id) {
-        console.log(`Generating recommendations for user: ${req.user._id}`);
-        
-        // Fetch previous bookings for this user
-        const userHistory = await Booking.find({ user: req.user._id }).populate('bikeId');
+      const userHistory = await _find({ user: req.user._id }).populate('bikeId');
 
-        // CONNECT THE AI ENGINE
-        const sortedBikes = recommendBikes(userHistory, allBikes);
-        
-        return res.json(sortedBikes);
+      const sortedBikes = recommendBikes(userHistory, allBikes);
+
+      return res.json(sortedBikes);
     }
 
-    // If no user is logged in, just send the normal list
+    // If not logged in → return normal list
     res.json(allBikes);
 
   } catch (error) {
@@ -32,33 +29,67 @@ const getBikes = async (req, res) => {
   }
 };
 
-// 2. Get Single Bike (Required for Booking Page)
+// ======================================================
+// 2️⃣ Get Single Bike
+// ======================================================
 const getBikeById = async (req, res) => {
   try {
-    const bike = await Bike.findById(req.params.id);
-    if (bike) {
-      res.json(bike);
-    } else {
-      res.status(404).json({ message: 'Bike not found' });
+    const bike = await findById(req.params.id);
+
+    if (!bike) {
+      return res.status(404).json({ message: 'Bike not found' });
     }
+
+    res.json(bike);
+
   } catch (error) {
     console.error("Error fetching single bike:", error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// 3. Create a Bike (Admin only - keeping this just in case you use it)
+// ======================================================
+// 3️⃣ Create Bike (Protected)
+// ======================================================
 const createBike = async (req, res) => {
-    // ... logic for creating bike ...
-    res.status(201).json({ message: "Bike created (placeholder)" });
+  try {
+    const { name, pricePerDay, image, location } = req.body;
+
+    // Validation
+    if (!name || !pricePerDay || !location) {
+      return res.status(400).json({ message: "All required fields missing" });
+    }
+
+    // Check login
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({ message: "Not authorized" });
+    }
+
+    const bike = await create({
+      name,
+      pricePerDay,
+      image,
+      location,
+      owner: req.user._id,
+      available: true
+    });
+
+    res.status(201).json({
+      message: "Bike added successfully",
+      bike
+    });
+
+  } catch (error) {
+    console.error("Error creating bike:", error);
+    res.status(500).json({ message: "Server Error" });
+  }
 };
 
-
-// ============================================================
-// ✅ CRITICAL FIX: EXPORT THE FUNCTIONS
-// ============================================================
-module.exports = {
-    getBikes,
-    getBikeById,
-    createBike
+// ======================================================
+// ✅ EXPORT ALL FUNCTIONS (IMPORTANT)
+// ======================================================
+export default {
+  getBikes,
+  getBikeById,
+  createBike
 };
