@@ -28,7 +28,7 @@ app.use("/api/bookings", require("./routes/bookingRoutes"));
 app.use(express.static(path.join(__dirname, "../frontend/dist")));
 
 // Handle React routing
-app.get("*", (req, res) => {
+app.use((req, res) => {
   res.sendFile(path.join(__dirname, "../frontend/dist/index.html"));
 });
 
